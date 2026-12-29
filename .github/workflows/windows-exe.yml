@@ -1,0 +1,31 @@
+name: Build FAC Windows EXE
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows-executable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile FAC Windows EXE
+        shell: pwsh
+        run: .\build.ps1
+      - name: Run native Windows regression tests
+        shell: pwsh
+        run: .\qa-windows.ps1 -SkipBuild
+      - name: Package verified executable
+        shell: pwsh
+        run: .\package-windows.ps1 -SkipBuild -SkipQA
+      - name: Upload downloadable Windows EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: File-Sorter-FAC-v2.8.0-Windows
+          path: |
+            dist/FileSorter.exe
+            dist/FileSorter.exe.sha256
+            dist/File-Sorter-FAC-v2.8.0-Windows.zip
+          if-no-files-found: error
+          retention-days: 30

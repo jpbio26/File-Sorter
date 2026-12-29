@@ -1,0 +1,45 @@
+name: File Sorter FAC Windows release
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Windows EXE
+        shell: pwsh
+        run: .\build.ps1
+      - name: Run Windows engine and feature regression tests
+        shell: pwsh
+        run: .\qa-windows.ps1 -SkipBuild
+      - name: Package Windows EXE and checksum
+        shell: pwsh
+        run: .\package-windows.ps1 -SkipBuild -SkipQA
+      - name: Validate release tag
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo((Resolve-Path '.\FileSorter.exe')).FileVersion -replace '\.0$', ''
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { 'v' + $version }
+          if ($tag -ne ('v' + $version)) { throw "Git tag $tag does not match compiled version v$version" }
+      - name: Upload compiled EXE as Actions artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: File-Sorter-FAC-v2.8.0-Windows
+          path: |
+            dist/FileSorter.exe
+            dist/FileSorter.exe.sha256
+            dist/File-Sorter-FAC-v2.8.0-Windows.zip
+          if-no-files-found: error
+      - name: Publish verified release assets
+        if: github.ref_type == 'tag'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME .\dist\FileSorter.exe .\dist\FileSorter.exe.sha256 .\dist\File-Sorter-FAC-v2.8.0-Windows.zip --title "File Sorter FAC $env:GITHUB_REF_NAME" --generate-notes --verify-tag

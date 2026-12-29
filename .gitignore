@@ -1,0 +1,7 @@
+dist/
+qa-results/
+__pycache__/
+.filesorter-theme
+*.previous
+*.updating
+FAC-update-error.txt
